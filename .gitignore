@@ -1,0 +1,14 @@
+# Build output
+cli/max
+*.exe
+
+# Local Claude Code config
+.claude/settings.local.json
+
+# Private workspace — kept on disk, not for publication
+_local/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

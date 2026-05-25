@@ -1,0 +1,21 @@
+{
+  "name": "max-api",
+  "version": "0.1.0",
+  "description": "MAX Exchange (MaiCoin) REST API skill. Provides type definitions, enum values, JSON examples, and verified edge cases for the V3 API — auth signing, public/private endpoints, M-Wallet, and pagination quirks.",
+  "author": {
+    "name": "bistin",
+    "url": "https://github.com/bistin"
+  },
+  "homepage": "https://github.com/bistin/max-api-skill",
+  "repository": "https://github.com/bistin/max-api-skill",
+  "license": "Apache-2.0",
+  "keywords": [
+    "max-exchange",
+    "maicoin",
+    "crypto",
+    "trading-api",
+    "taiwan",
+    "rest-api"
+  ],
+  "skills": ["./skills/max-api"]
+}

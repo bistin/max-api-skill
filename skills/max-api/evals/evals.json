@@ -1,0 +1,26 @@
+{
+  "skill_name": "max-api",
+  "evals": [
+    {
+      "id": 1,
+      "name": "typescript-order-types",
+      "prompt": "I'm building a TypeScript SDK for MAX Exchange. Please generate the TypeScript type definitions for the Order response from `POST /api/v3/wallet/spot/order` and `GET /api/v3/order`, plus the Trade type returned by `GET /api/v3/order/trades`. Use strict types (no `any`), correctly mark nullable fields, and pick the right primitive types for prices/volumes/fees. Add a one-line comment on any field that has surprising behavior I should know about.",
+      "expected_output": "TypeScript interfaces for Order and Trade. Order.price should be string | null (null for market orders). Order.avg_price should be a string with a note about high-precision (not rounded to quote_unit_precision). Trade.side should be 'bid' | 'ask' | 'self-trade' (NOT 'buy' | 'sell'). Trade.fee_currency should note that on a buy the fee currency is the base, not quote. All numeric fields used for money (price, volume, funds, fee) should be string types.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "cancel-order-state-bug",
+      "prompt": "I'm writing a Rust trading bot for MAX Exchange. My code places a limit order, then later calls `DELETE /api/v3/order` to cancel it if it hasn't filled. To detect whether the order actually got cancelled vs filled, I'm doing this:\n\n```rust\nlet resp = client.delete_order(order_id).await?;\nif resp.remaining_volume.parse::<f64>()? > 0.0 {\n    println!(\"Cancelled, nothing filled\");\n} else {\n    println!(\"Already filled before cancel landed\");\n}\n```\n\nIs this correct? Show me a fixed version if not.",
+      "expected_output": "Should identify TWO bugs: (1) DELETE /api/v3/order only returns `{success: true}`, the order body is NOT echoed — `resp.remaining_volume` doesn't exist on the response. (2) Even if you GET the order afterward, `remaining_volume` is preserved after cancel (not zeroed), so a cancelled-unfilled order will still have `remaining_volume == volume`. Correct approach: after DELETE returns, GET /api/v3/order and branch on `state` (\"cancel\" vs \"done\" vs \"wait\"), not on remaining_volume. Bonus: mention that the state transition is asynchronous so a brief poll/wait may be needed.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "asc-pagination-from-start",
+      "prompt": "I need to fetch ALL my MAX spot trade history in chronological order (oldest first) from a Python script. I tried:\n\n```python\nresp = signed_get('/api/v3/wallet/spot/trades', {'order': 'asc', 'limit': 1000})\n```\n\nbut it returns an empty array `[]` even though I definitely have trades. What am I doing wrong, and what's the correct way to sweep through all trades from the start?",
+      "expected_output": "Should identify that `order=asc` returns empty without a starting cursor. For trades, the cursor is `from_id=1` (not timestamp). Should show a paginating loop that uses the last trade's `id` as `from_id` for the next call to walk forward through history. Bonus points: mention that for time-keyed endpoints like /deposits the cursor is `timestamp` in ms, not from_id, and that timestamp=0 is rejected (use e.g. 1577836800000).",
+      "files": []
+    }
+  ]
+}

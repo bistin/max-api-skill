@@ -1,0 +1,15 @@
+{
+  "name": "bistin-plugins",
+  "owner": {
+    "name": "bistin",
+    "url": "https://github.com/bistin"
+  },
+  "plugins": [
+    {
+      "name": "max-api",
+      "source": "./",
+      "description": "MAX Exchange (MaiCoin) REST API skill — type definitions, enum values, JSON examples, and verified edge cases for the V3 API",
+      "version": "0.1.0"
+    }
+  ]
+}
