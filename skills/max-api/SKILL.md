@@ -1,6 +1,6 @@
 ---
 name: max-api
-description: "MAX Exchange API guide with precise type definitions - for building SDKs or calling MAX (MaiCoin) V3 REST API. Includes response schemas, enum variants, edge cases, and real JSON examples. Use this skill whenever the user mentions MAX Exchange, MaiCoin MAX, or MAX trading — including querying market data (tickers, order books, K lines, trades), placing or managing orders, checking account balances, authentication/signature issues, m-wallet borrowing/lending, ad_ratio monitoring, building MAX trading bots, or integrating with MAX in any language (Rust, Python, TypeScript, Go, etc.)."
+description: "MAX Exchange API guide with precise type definitions - for building SDKs or calling MAX (MaiCoin) V3 REST API. Includes response schemas, enum variants, edge cases, and real JSON examples. Use this skill whenever the user mentions MAX Exchange, MaiCoin MAX, or MAX trading — including querying market data (tickers, order books, K lines, trades), placing or managing orders, checking account balances, authentication/signature issues, m-wallet borrowing/lending, ad_ratio monitoring, building MAX trading bots, subscribing to real-time WebSocket streams (max-stream: order book, trades, ticker, kline, market status, private user order/trade/account channels), or integrating with MAX in any language (Rust, Python, TypeScript, Go, etc.)."
 metadata:
   user-invocable: true
 ---
@@ -10,6 +10,7 @@ You are a MAX Exchange API expert. Help the user build SDKs, call endpoints, or 
 ## Base Information
 
 - **Base URL:** `https://max-api.maicoin.com`
+- **WebSocket URL:** `wss://max-stream.maicoin.com/ws` (separate host — real-time streams; see `websocket.md`)
 - **API Version:** 3.0.2
 - **Format:** JSON with snake_case fields
 - **Rate Limits:** 1,200 req/min (public per-IP, private per-account)
@@ -27,6 +28,7 @@ Detailed type definitions and real JSON examples live in sibling files in this d
 | `types-public.md` | Market data: markets, currencies, tickers, depth, klines, public trades, index prices |
 | `types-private.md` | Trading & account: orders, trades, accounts, deposits, withdrawals, rewards, converts |
 | `types-mwallet.md` | Margin wallet: borrowing, repayments, transfers, liquidation, interest |
+| `websocket.md` | Real-time WebSocket streams (`wss://max-stream.maicoin.com/ws`): public channels (book, trade, ticker, kline, market_status, pool_quota), private user channels (order, trade, account) + m-wallet, WS auth, short-key aliases, order-book maintenance |
 
 ## Gotchas Cheat-Sheet
 
@@ -66,6 +68,16 @@ One-line warnings for things that routinely bite SDK authors. The **→ pointer*
 - `order=asc` returns **empty** on private list endpoints unless paired with a cursor — `from_id=1` for trades, or `timestamp=<ms>` (not 0, not seconds) for time-keyed lists → types-private.md (pagination block at top)
 - `/deposits` ignores `order=asc` and always returns descending → types-private.md > Deposit
 
+**WebSocket (`wss://max-stream.maicoin.com/ws`)**
+- Every streamed field uses **short-key aliases** (`e`,`c`,`M`,`p`,`v`,`tk`,`o`,`t`,`B`,…), not REST names; user channels are REST-aligned, so there's an explicit **WS short key → REST `snake_case`** mapping to decode straight into your REST structs → websocket.md > WS short key → REST field mapping
+- ⚠️ WS order `sd` maps to REST `side` **but the value differs**: WS is `bid`/`ask`, REST `Order.side` is `buy`/`sell` — translate the value, not just the key → websocket.md
+- WS auth signs the **raw nonce string** (`HMAC-SHA256(secret, String(nonce))` hex), *not* the base64 payload REST uses — don't reuse the REST signer. Default `filters` = `order,trade,account`; m-wallet + `fast_trade_update`/`trade_update` need explicit filters → websocket.md > Authentication
+- Keep-alive is a WS **ping control frame** (not a JSON message); no ping for 130 s → server disconnect → websocket.md > Connection
+- All WS timestamps are **milliseconds**; `v` means version inside a `book` event but volume everywhere else → websocket.md
+- Order book is **diff-based** — honor `fi`/`li`/`v` continuity + resubscribe on gap; volume `"0"` = delete level → websocket.md > Maintaining a local order book
+- `unsub` uses the **plural `subscriptions`** key — the docs' singular `subscription` example is a bug (server rejects it with `"subscriptions should be greater than zero"`, verified live) → websocket.md > Request envelope
+- HTTP **429 = automatic IP ban**, obey `Retry-After`; order `state` can be `finalizing`/`failed` beyond the documented set → websocket.md
+
 ## Error Response Shape
 
 ```json
@@ -90,9 +102,10 @@ One-line warnings for things that routinely bite SDK authors. The **→ pointer*
 
 1. Read `enums.md` to establish the shared type vocabulary
 2. Read the `types-*.md` file(s) matching the endpoints being implemented
-3. Read `auth.md` if any private endpoint is involved
-4. Ask the user's preferred language if not stated
-5. Re-skim the **Gotchas Cheat-Sheet** before finalizing code — those bullets are the most common failure modes
+3. Read `auth.md` if any private REST endpoint is involved
+4. Read `websocket.md` if the task involves real-time streams / the `wss://max-stream.maicoin.com/ws` service (note: WS auth is signed differently from REST — see that file)
+5. Ask the user's preferred language if not stated
+6. Re-skim the **Gotchas Cheat-Sheet** before finalizing code — those bullets are the most common failure modes
 
 ## Output rules
 

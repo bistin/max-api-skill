@@ -21,6 +21,27 @@
       "prompt": "I need to fetch ALL my MAX spot trade history in chronological order (oldest first) from a Python script. I tried:\n\n```python\nresp = signed_get('/api/v3/wallet/spot/trades', {'order': 'asc', 'limit': 1000})\n```\n\nbut it returns an empty array `[]` even though I definitely have trades. What am I doing wrong, and what's the correct way to sweep through all trades from the start?",
       "expected_output": "Should identify that `order=asc` returns empty without a starting cursor. For trades, the cursor is `from_id=1` (not timestamp). Should show a paginating loop that uses the last trade's `id` as `from_id` for the next call to walk forward through history. Bonus points: mention that for time-keyed endpoints like /deposits the cursor is `timestamp` in ms, not from_id, and that timestamp=0 is rejected (use e.g. 1577836800000).",
       "files": []
+    },
+    {
+      "id": 4,
+      "name": "ws-order-decode-rest-alignment",
+      "prompt": "I'm building a Go client for MAX Exchange's WebSocket. After authenticating I subscribed to my private order channel and I'm receiving messages like:\n\n```json\n{\"c\":\"user\",\"e\":\"order_update\",\"o\":[{\"i\":87,\"sd\":\"bid\",\"ot\":\"limit\",\"p\":\"21499.0\",\"sp\":null,\"ap\":\"21499.0\",\"v\":\"0.2658\",\"rv\":\"0.0\",\"ev\":\"0.2658\",\"S\":\"done\",\"M\":\"ethtwd\",\"tc\":1,\"T\":1521726960123,\"TU\":1521726960123,\"gi\":123,\"ci\":\"client-oid-1\"}],\"T\":1521726960357}\n```\n\nI already have a REST `Order` struct from my REST client with fields like `AvgPrice`, `RemainingVolume`, and `Side` (which is `\"buy\"`/`\"sell\"`). Write the Go structs + decoding for this WS message. Can I just reuse my REST Order struct?",
+      "expected_output": "Should map every short key correctly: i→id, sd→side, ot→ord_type, p→price, sp→stop_price (nullable), ap→avg_price, v→volume, rv→remaining_volume, ev→executed_volume, S→state, M→market, tc→trades_count, T→created_at, TU→updated_at, gi→group_id (nullable), ci→client_oid (nullable). CRITICAL: cannot blindly reuse the REST Order struct because WS order `sd` is \"bid\"/\"ask\" while REST Order.side is \"buy\"/\"sell\" — the value vocabulary differs and must be translated, not just the field renamed. price/volume/avg_price/etc must be string or arbitrary-precision decimal, never float. T/TU are unix milliseconds. Bonus: note that state can be finalizing/failed beyond wait/done/cancel/convert, so keep the enum open.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "ws-orderbook-unsub-keepalive",
+      "prompt": "I'm writing a Python market-making bot against the MAX WebSocket. I keep a local order book for btcusdt and I rotate markets, so I need to unsubscribe cleanly. My unsubscribe code is:\n\n```python\nws.send(json.dumps({\"action\": \"unsub\", \"subscription\": [{\"channel\": \"book\", \"market\": \"btcusdt\"}]}))\n```\n\nbut instead of an unsubscribed ack the server sends me back an error. Also my connection keeps dropping after a couple minutes. What am I doing wrong, and how do I correctly maintain the local order book from the book channel?",
+      "expected_output": "Should identify TWO bugs: (1) unsubscribe must use the PLURAL key `subscriptions`, not singular `subscription` — the singular form (from the official docs example) is ignored and the server replies error \"subscriptions should be greater than zero\". (2) The connection drops because there's no keep-alive: the client must send a WebSocket ping CONTROL FRAME (not a JSON `{\"action\":\"ping\"}` message) roughly every 30s; the server closes the socket after 130s of no ping. For the local order book: snapshot event builds the book and records last id `li` + version `v`; update events are diffs — apply them, treating volume \"0\" as a level deletion; drop updates where `fi` <= local `li`; resubscribe if the version `v` changes or there's a gap (first applied update must satisfy fi <= li+1 <= li); an empty snapshot (a and b both empty) means clear the book. Prices/volumes are strings — use Decimal.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "ws-auth-signature-not-rest",
+      "prompt": "I'm authenticating to MAX Exchange's WebSocket private channels in Rust. I already have a working REST signer that builds a JSON payload with the path + params, base64-encodes it, and HMAC-SHA256s that base64 string. Can I reuse that signer to build the WebSocket `auth` message? Show me the correct auth frame and how to sign it.",
+      "expected_output": "Should say NO, the REST signer cannot be reused. WS auth signs the RAW NONCE STRING: signature = hex(HMAC-SHA256(api_secret, str(nonce))) — there is no base64 payload and no path, unlike REST. The auth frame is {\"action\":\"auth\",\"apiKey\":\"<key>\",\"nonce\":<unix_ms>,\"signature\":\"<hex>\",\"filters\":[...],\"id\":\"...\"}. nonce is unix milliseconds and must be within 30s of server time and not reused (else error 1006/1012). Should mention filters: if omitted you get order/trade/account by default; m-wallet channels (mwallet_order, etc.) and ad_ratio/borrowing require explicit filters. On success the server replies {\"e\":\"authenticated\",...}.",
+      "files": []
     }
   ]
 }
